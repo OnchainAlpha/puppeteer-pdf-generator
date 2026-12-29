@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Estimate a PDF layout before printing. Switch orientation, change the page margins and see how many fixed-height rows fit on each sheet."
+    />
+    <title>Puppeteer PDF generator layout preview | Wirebrain</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="model.js"></script>
+    <link rel="canonical" href="https://onchainalpha.github.io/puppeteer-pdf-generator/" />
+    <style>
+      body {
+        --accent: #a9d2ff;
+      }
+      .controls {
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      button,
+      input[type="number"],
+      select {
+        font: inherit;
+        padding: 8px 13px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--accent);
+      }
+      input[type="number"],
+      select {
+        height: 42px;
+        background: var(--bg);
+        color: inherit;
+        min-width: 0;
+        max-width: 100%;
+      }
+      input[type="number"] {
+        width: 118px;
+        cursor: text;
+      }
+      input[type="range"] {
+        width: 140px;
+      }
+      label {
+        font-size: 15px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      textarea {
+        resize: vertical;
+        font: 15px/1.5 var(--mono);
+        padding: 12px;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: inherit;
+        overflow-wrap: anywhere;
+        display: block;
+        margin: 10px 0;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 9px 0;
+        gap: 6px;
+      }
+      .step {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .step p {
+        font-size: 15px;
+      }
+      .tag {
+        overflow-wrap: anywhere;
+      }
+      article h2 {
+        margin-bottom: 15px;
+      }
+      output {
+        font-size: 16px;
+      }
+      pre {
+        font: 15px/1.5 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 10px 0;
+      }
+      .bar {
+        margin: 12px 0;
+      }
+      #result,
+      strong,
+      p {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 500px) {
+        .controls label {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .field {
+          flex-wrap: wrap;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+        select {
+          font-size: 14px;
+        }
+      }
+      button[aria-pressed="true"] {
+        color: var(--bg);
+      }
+      .row,
+      .choice {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .step:last-child {
+        padding-bottom: 0;
+      }
+      input[type="text"] {
+        min-width: 0;
+        width: 100%;
+        height: auto;
+        background: var(--bg);
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: 15px/1.5 var(--mono);
+        padding: 10px;
+        cursor: text;
+      }
+      .choice {
+        gap: 4px;
+      }
+      .choice button {
+        border: 0;
+        padding: 7px 12px;
+      }
+      article {
+        overflow-wrap: anywhere;
+      }
+      .controls {
+        justify-content: flex-start;
+      }
+      .controls output {
+        order: 0;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      pre {
+        background: var(--bg);
+        color: var(--accent);
+        border-radius: 8px;
+        padding: 13px;
+        font-size: 14px;
+      }
+      body {
+        --accent: #c5bbff;
+      }
+      article input[type="range"] {
+        display: block;
+        width: 100%;
+        margin: 12px 0;
+      }
+      article label {
+        justify-content: space-between;
+      }
+      article output {
+        order: 0;
+      }
+      #paper {
+        background: #e2dce9;
+        margin: 6px auto 16px;
+        box-shadow: 0 6px 12px #08080b66;
+      }
+      #body {
+        background: #fff;
+        height: 100%;
+        outline: 1px dashed #705998;
+      }
+      #header {
+        background: #7760a6;
+      }
+      #lines {
+        background: repeating-linear-gradient(#d5d4e5 0 42%, #faf9ff 42% 100%);
+        background-size: 100% var(--step);
+      }
+      #range {
+        font: 14px var(--mono);
+      }
+      @media (max-width: 440px) {
+        article button {
+          padding: 7px;
+        }
+        .row {
+          gap: 4px;
+        }
+        #range {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body class="ai">
+    <main>
+      <header>
+        <a class="brand" href="https://wirebrain.onchainbureau.com/">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="32"
+            height="32"
+          >
+            <rect width="16" height="16" fill="#07090B" />
+            <path
+              fill="#F3F2ED"
+              d="M8,2L10.25,2C11.955,2 13,3.045 13,4.75L13,6.25L11.75,7.5L14,9L14,11.25C14,12.955 12.955,14 11.25,14L8,14ZM4.75,2L6,2L6,14L4.75,14C3.045,14 2,12.955 2,11.25L2,4.75C2,3.045 3.045,2 4.75,2Z"
+            />
+          </svg>
+          Wirebrain <span>by Onchain Bureau</span>
+        </a>
+        <span class="tag">Print layout / Demo</span>
+      </header>
+      <h1>Will your table <em>fit the page?</em></h1>
+      <p class="lead">
+        Estimate a PDF layout before printing. Switch orientation, change the page margins and see
+        how many fixed-height rows fit on each sheet.
+      </p>
+      <noscript>Turn on JavaScript to try this example.</noscript>
+      <div class="controls">
+        <div role="group" aria-label="Page orientation" class="choice">
+          <button id="portrait">Portrait</button><button id="landscape">Landscape</button>
+        </div>
+        <label
+          >Paper
+          <select id="format">
+            <option>A4</option>
+            <option>Letter</option>
+          </select></label
+        >
+      </div>
+      <div class="grid">
+        <article>
+          <h2>Print settings</h2>
+          <div class="step">
+            <label for="margin">Margin on every edge <output id="mm" for="margin"></output></label
+            ><input id="margin" type="range" min="5" max="40" value="20" />
+          </div>
+          <div class="step">
+            <label for="rows">Table rows <output id="count" for="rows"></output></label
+            ><input id="rows" type="range" min="1" max="150" value="70" />
+          </div>
+          <div class="step">
+            <p id="usable"></p>
+            <p class="math" id="math"></p>
+          </div>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Sheet preview</h2>
+            <span class="tag" id="page"></span>
+          </div>
+          <div id="paper">
+            <div id="body">
+              <div id="header"></div>
+              <div id="lines"></div>
+            </div>
+          </div>
+          <div class="row">
+            <button id="prev">Previous</button><span id="range"></span
+            ><button id="next">Next</button>
+          </div>
+        </article>
+      </div>
+      <p class="result" id="result" role="status"></p>
+      <p class="note">
+        This independent Wirebrain page estimates print layout. It creates no PDF file and connects
+        to no browser or server.
+      </p>
+    </main>
+    <footer>
+      <p>
+        Want the rest of the code?
+        <a href="mailto:info@onchainbureau.com?subject=GitHub%20%2F%20puppeteer-pdf-generator"
+          >Email Onchain Bureau</a
+        >
+        or ask about joining <a href="https://t.me/web3bdhub">Web3 BD Hub</a> by referral.
+      </p>
+      <a href="https://wirebrain.onchainbureau.com/">Explore Wirebrain ↗</a>
+    </footer>
+    <script>
+      const get = (id) => document.getElementById(id);
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = className;
+        return node;
+      }
+      let landscape = false,
+        index = 0;
+      function render() {
+        const rows = Number(get("rows").value),
+          margin = Number(get("margin").value);
+        const report = printPlan({ format: get("format").value, landscape, margin, rows });
+        const { width, height, innerWidth, innerHeight, capacity, pages } = report;
+        index = Math.min(index, pages.length - 1);
+        const current = pages[index];
+        get("portrait").setAttribute("aria-pressed", String(!landscape));
+        get("landscape").setAttribute("aria-pressed", String(landscape));
+        get("mm").value = margin + " mm";
+        get("count").value = rows;
+        get("usable").textContent = innerWidth + " × " + innerHeight + " mm inside the margins.";
+        get("math").textContent = "(" + innerHeight + " − 17) ÷ 8 → " + capacity + " whole rows";
+        get("paper").style.width = Math.min(288, (222 * width) / height) + "px";
+        get("paper").style.maxWidth = "100%";
+        get("paper").style.aspectRatio = width + " / " + height;
+        get("body").style.width = (innerWidth / width) * 100 + "%";
+        get("body").style.height = (innerHeight / height) * 100 + "%";
+        get("body").style.margin = "auto";
+        get("paper").style.display = "grid";
+        get("header").style.height = (17 / innerHeight) * 100 + "%";
+        get("lines").style.height = ((8 * current.count) / innerHeight) * 100 + "%";
+        get("lines").style.setProperty("--step", 100 / current.count + "%");
+        get("page").textContent = index + 1 + " of " + pages.length;
+        get("range").textContent = current.first + "–" + current.last;
+        get("prev").disabled = index === 0;
+        get("next").disabled = index === pages.length - 1;
+        get("result").textContent =
+          (landscape ? "Landscape" : "Portrait") +
+          " · " +
+          pages.length +
+          (pages.length === 1 ? " sheet" : " sheets") +
+          " with up to " +
+          capacity +
+          " rows each.";
+      }
+      function reset() {
+        index = 0;
+        render();
+      }
+      get("prev").onclick = () => {
+        index = Math.max(0, index - 1);
+        render();
+      };
+      get("next").onclick = () => {
+        index++;
+        render();
+      };
+      get("portrait").onclick = () => {
+        landscape = false;
+        reset();
+      };
+      get("landscape").onclick = () => {
+        landscape = true;
+        reset();
+      };
+      get("format").onchange = get("margin").oninput = get("rows").oninput = reset;
+      render();
+    </script>
+  </body>
+</html>
